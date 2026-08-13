@@ -382,7 +382,7 @@ local modeBtn = Instance.new("TextButton")
 modeBtn.Size = UDim2.fromOffset(127, 18)
 modeBtn.Position = UDim2.new(0, 115, 0, 76)
 modeBtn.BackgroundColor3 = PANEL
-modeBtn.Text = "MODE: 3 MSG"
+modeBtn.Text = "MODE: 3 MSG" -- updated at runtime
 modeBtn.Font = Enum.Font.GothamBlack
 modeBtn.TextSize = 9
 modeBtn.TextColor3 = DIM
@@ -474,9 +474,9 @@ end)
 
 local scanning    = false
 local msgBuffer   = {}
-local mode        = 3
-local delay       = 0.5
-local triggered   = false  -- true after we see a "the code is" announcement
+local modes       = {"2 MSG", "3 MSG", "ANY"}
+local modeIdx     = 2  -- default: 3 MSG
+local triggered   = false
 
 local function setStatus(txt, color)
     statusLbl.Text       = txt
@@ -485,22 +485,40 @@ end
 
 local function updatePreview()
     if #msgBuffer == 0 then previewBox.Text = ""; return end
-    previewBox.Text = table.concat(msgBuffer, "", 1, math.min(#msgBuffer, mode))
+    previewBox.Text = table.concat(msgBuffer, "", 1, #msgBuffer)
+end
+
+local function redeem(combined)
+    setStatus("redeeming: " .. combined, GREEN)
+    typeAndSubmitCode(combined)
 end
 
 local function processBuffer()
     if not scanning then return end
-    while #msgBuffer >= mode do
-        local combined = table.concat(msgBuffer, "", 1, mode)
-        msgBuffer  = {}
-        triggered  = false
-        updatePreview()
-        setStatus("redeeming: " .. combined, GREEN)
-        typeAndSubmitCode(combined)
-        task.wait(delay)
+    local m = modes[modeIdx]
+    if m == "ANY" then
+        if #msgBuffer == 2 then
+            -- try 2-combo immediately, keep buffer for 3rd
+            task.spawn(function() redeem(table.concat(msgBuffer, "", 1, 2)) end)
+        elseif #msgBuffer >= 3 then
+            -- try 3-combo, then reset
+            redeem(table.concat(msgBuffer, "", 1, 3))
+            msgBuffer = {}
+            triggered = false
+            updatePreview()
+            if scanning then setStatus("waiting for trigger...", BLUE) end
+        end
+    else
+        local count = m == "2 MSG" and 2 or 3
+        if #msgBuffer >= count then
+            local combined = table.concat(msgBuffer, "", 1, count)
+            msgBuffer  = {}
+            triggered  = false
+            updatePreview()
+            redeem(combined)
+            if scanning then setStatus("waiting for trigger...", BLUE) end
+        end
     end
-    updatePreview()
-    if scanning then setStatus("waiting for trigger...", BLUE) end
 end
 
 local function isTrigger(msg)
@@ -518,7 +536,7 @@ local function onAnnouncement(txt)
         triggered  = true
         msgBuffer  = {}
         updatePreview()
-        setStatus("triggered! waiting for " .. mode .. " messages...", BLUE)
+        setStatus("triggered! waiting for msgs (" .. modes[modeIdx] .. ")...", BLUE)
         return
     end
 
@@ -529,8 +547,10 @@ local function onAnnouncement(txt)
 
     table.insert(msgBuffer, msg)
     updatePreview()
-    setStatus("captured " .. #msgBuffer .. "/" .. mode .. ": " .. msg, DIM)
-    if #msgBuffer >= mode then task.spawn(processBuffer) end
+    setStatus("captured " .. #msgBuffer .. ": " .. msg, DIM)
+    local m = modes[modeIdx]
+    local threshold = m == "2 MSG" and 2 or (m == "3 MSG" and 3 or 2)
+    if #msgBuffer >= threshold then task.spawn(processBuffer) end
 end
 
 -- SCAN toggle
@@ -550,11 +570,11 @@ scanBtn.Activated:Connect(function()
 end)
 
 -- MODE cycle
+modeBtn.Text = "MODE: " .. modes[modeIdx]
 modeBtn.Activated:Connect(function()
-    mode = (mode % 4) + 1
-    modeBtn.Text = "MODE: " .. mode .. " MSG"
+    modeIdx = (modeIdx % #modes) + 1
+    modeBtn.Text = "MODE: " .. modes[modeIdx]
     updatePreview()
-    if scanning and #msgBuffer >= mode then task.spawn(processBuffer) end
 end)
 
 -- CLEAR
