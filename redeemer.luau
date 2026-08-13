@@ -1,4 +1,4 @@
--- Code Redeemer — brainrot hub theme
+-- Code Redeemer
 
 local Players        = game:GetService("Players")
 local UIS            = game:GetService("UserInputService")
@@ -10,7 +10,6 @@ local getconns       = getconnections or (debug and debug.getconnections)
 local setupv         = (debug and debug.setupvalue) or setupvalue
 
 --------------------------------------------------------------------
--- Submit logic (from Sources Hub)
 --------------------------------------------------------------------
 
 local function isOurGui(inst)
