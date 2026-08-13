@@ -522,7 +522,7 @@ end
 
 local function isTrigger(msg)
     local low = msg:lower()
-    return low:find("the code is") or low:find("code is") or low:find("code:")
+    return low:find("the code is") or low:find("code is")
 end
 
 local function onAnnouncement(txt)
